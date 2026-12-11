@@ -31,7 +31,7 @@ Codex, plus Gemini, Grok, and Muse through their OAuth-backed CLIs.
 - After a Codex worker returns a high-risk diff, dispatch a Claude Opus 5.5
   reviewer or a review from one of the other CLIs.
 - After a Claude worker returns a high-risk diff, run a Codex consultation:
-  read-only on `gpt-6.2-sol` at `high`.
+  read-only on `gpt-6.3-astra` at `high`.
 - After each wave integration, review the merged result to catch semantic
   conflicts that appear only after individually valid branches combine.
 
@@ -41,22 +41,22 @@ security boundaries, persistent storage, or broad refactors.
 A Codex consultation is also the shape for architecture questions:
 
 ```bash
-codex exec -s read-only -m gpt-6.2-sol -c model_reasoning_effort=high \
+codex exec -s read-only -m gpt-6.3-astra -c model_reasoning_effort=high \
   -C "$PWD" - < docs/campaign-hq/briefs/<task>.md
 ```
 
-Inside a Sol fan-out, a `critic` leaf (Sol at `high`, read-only by role file)
+Inside an Astra fan-out, a `critic` leaf (`high`, read-only by role file)
 runs the same review. `codex exec review --base <ref>` runs the built-in review
 flow and takes the same `-m` and `-c` flags. Keep the consultant off `ultra`:
 that tier delegates on its own, and a consultation is one model reading and
 advising.
 
-When the user explicitly asks for an exceptional effort on a rare, very hard
-question, run the same command with
-`-m gpt-6.2-astra -c model_reasoning_effort=xhigh`. Give Astra the question, the
+For a very hard question, run the same command with
+`-c model_reasoning_effort=xhigh`. Give the consultant the question, the
 relevant files, and the conductor's current answer, and ask for an independent
 answer with its reasoning and every obstacle it could not resolve. The
-conductor weighs both; Astra's answer does not override verification.
+conductor weighs both; the consultant's answer does not override
+verification.
 
 For a read-only review from another model family, use whichever CLI the user
 has. These reviewers are optional; use them only as a secondary review from a
@@ -90,12 +90,12 @@ not author the diff.
 For a high-stakes task with uncertain solution shape, dispatch the same brief,
 with each worker's commit rule, to two workers in separate worktrees. Pair
 model families by default: Codex on
-`gpt-6.2-sol` against Claude Opus 5.5. Give a judge explicit criteria before
+`gpt-6.3-astra` against Claude Opus 5.5. Give a judge explicit criteria before
 dispatch, correctness first. The judge is the conductor, or a read-only Codex
-arbiter on `gpt-6.2-sol` at `xhigh`:
+arbiter on `gpt-6.3-astra` at `xhigh`:
 
 ```bash
-codex exec -s read-only -m gpt-6.2-sol -c model_reasoning_effort=xhigh \
+codex exec -s read-only -m gpt-6.3-astra -c model_reasoning_effort=xhigh \
   -C "$PWD" - < docs/campaign-hq/briefs/<task>-judge.md
 ```
 
@@ -111,7 +111,7 @@ After every worker return:
 1. Parse the report, and commit a Codex worker's reported changes.
 2. Have an agent that did not write the change inspect its diff: the conductor
    for high-risk or design-heavy work, otherwise an integration worker or a
-   verifier from another model family (Sonnet 5.5 for Codex branches, Sol for
+   verifier from another model family (Sonnet 5.5 for Codex branches, Astra for
    Claude branches).
 3. Rerun the verification command from the brief.
 4. Update `CAMPAIGN.md`.

@@ -14,7 +14,7 @@ except ModuleNotFoundError:
 ROOT = Path(__file__).resolve().parent.parent
 MAX_BODY_LINES = 500
 ROLE_KEYS = ("name", "description", "developer_instructions", "model", "model_reasoning_effort")
-EFFORTS = {"low", "medium", "high", "xhigh", "max", "ultra"}
+EFFORTS = {"low", "medium", "high", "xhigh", "max", "ultra", "persistent"}
 errors = []
 
 

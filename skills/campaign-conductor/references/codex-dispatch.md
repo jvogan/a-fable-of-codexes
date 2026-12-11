@@ -23,26 +23,27 @@ Run once at campaign kickoff:
 ```bash
 codex --version
 codex login status
-codex exec -s read-only -m gpt-6.2-sol "Reply with the single word ok"
-codex exec -s read-only -m gpt-6.1-terra "Reply with the single word ok"
+codex exec -s read-only -m gpt-6.3-astra -c model_reasoning_effort=medium \
+  "Reply with the single word ok"
 ```
 
-Record the result in `preferences.md`. The smoke tests confirm the account can
-reach the worker and leaf models; model rollouts are staged by plan, and
-Enterprise workspaces need an admin to enable them. If a model is rejected,
-auth fails, or limits are exhausted, route that work to Claude workers until
-the user changes the setup, and record the change.
+Record the result in `preferences.md`. The smoke test confirms the account can
+reach the fleet's model; model rollouts are staged by plan, and Enterprise
+workspaces need an admin to enable them. If the model is rejected, auth fails,
+or limits are exhausted, route Codex work to Claude workers or, with the
+user's consent, to another Codex model the account can reach, and record the
+change.
 
-Run the smoke tests from the project root. Codex reads project-local
+Run the smoke test from the project root. Codex reads project-local
 configuration, including the `.codex/agents/` role files, only in a trusted
-project, and a linked worktree takes its main checkout's trust. If a smoke test
-prints `Untrusted project-local configuration is disabled`, a worker cannot
-spawn leaves by role and reports itself blocked. Trusting a parent folder does
+project, and a linked worktree takes its main checkout's trust. If the smoke
+test prints `Untrusted project-local configuration is disabled`, a worker
+cannot spawn leaves by role and reports itself blocked. Trusting a parent folder does
 not cover a repository inside it, and a `-c` override does not grant trust.
 Trust also lets the project's MCP servers run commands outside the sandbox, so
 ask the user before granting it: they accept the trust prompt in an
 interactive `codex` session in the project root, or approve adding `--trust`
-to one smoke test. Trust persists; record it in the permission envelope.
+to the smoke test. Trust persists; record it in the permission envelope.
 
 ## Worker Brief Contract
 
@@ -88,7 +89,7 @@ One writer:
 
 ```bash
 codex exec --json -s workspace-write \
-  -m gpt-6.2-sol -c model_reasoning_effort=high \
+  -m gpt-6.3-astra -c model_reasoning_effort=high \
   -c approval_policy=never \
   -c sandbox_workspace_write.network_access=true \
   --output-schema docs/campaign-hq/schemas/worker-result.json \
@@ -102,7 +103,7 @@ Read-only scout with live web search:
 
 ```bash
 codex exec --json -s read-only \
-  -m gpt-6.1-terra -c model_reasoning_effort=xhigh \
+  -m gpt-6.3-astra -c model_reasoning_effort=medium \
   -c approval_policy=never \
   -c web_search=live \
   --output-schema docs/campaign-hq/schemas/scout-result.json \
@@ -132,49 +133,47 @@ fail quickly instead of running outside the intended repo.
 ## Model And Effort
 
 Three independent controls set a worker's cost and quality: the model, the
-reasoning effort (`low`, `medium`, `high`, `xhigh`, `max`, `ultra`), and the
-optional `fast` service tier, which runs about twice as fast for more usage.
-The fleet uses three Codex models:
+reasoning effort (`low`, `medium`, `high`, `xhigh`, `max`, `ultra`, and on
+`gpt-6.3-astra` also `persistent`), and the optional `fast` service tier,
+which runs about twice as fast for more usage. The fleet runs one Codex model,
+`gpt-6.3-astra`, and sets cost with effort:
 
-- `gpt-6.2-sol`: the campaign worker and the judgment leaves, at `high` in this
-  skill.
-- `gpt-6.1-terra`: the mechanical leaf and scout model, at `xhigh` as the
-  `grunt` role and as every scout.
-- `gpt-6.2-astra`: the most capable model, outside the default fleet. At API
-  rates it costs four times Sol per token, and OpenAI reports Sol nearly
-  matching it on merge-ready code changes at about a fifth of the cost per
-  task. It runs at `xhigh`, read-only, only when the user explicitly asks for
-  an exceptional effort on a rare, very hard question.
+- `medium`: the `grunt` leaf and every scout.
+- `high`: the worker, the `feature` and `critic` leaves, and the consultant.
+- `xhigh`: the arbiter, a very hard question, and a task that failed at
+  `high`.
 
-With no effort flag or config value, all three run at `low`.
+With no effort flag or config value, `gpt-6.3-astra` runs at `medium`.
 
-No default shape runs above `xhigh`. Run `max` or `ultra` only on an explicit
-request. `ultra` is `max` plus automatic delegation, so a worker on `ultra`
-spawns its own subagents; never use it for a leaf, a consultant, or the Astra
-run.
+No default shape runs above `xhigh`. Run `max`, `ultra`, or `persistent` only
+on an explicit request. `ultra` is `max` plus automatic delegation, so a
+worker on `ultra` spawns its own subagents; never use it for a leaf or a
+consultant. `persistent` is Codex's level for long-running tasks.
+
+To cut spend, a campaign can move the `grunt` role and the scouts to a smaller
+Codex model in the role file and `preferences.md`. Give that model only
+mechanical work and read-only sweeps.
 
 Every shape the conductor or an Opus squad lead calls directly:
 
 | Shape | Model | Effort | Sandbox | Use |
 |---|---|---|---|---|
-| Worker | `gpt-6.2-sol` | `high` | `workspace-write` | the default; runs alone or fans out a leaf team, one leaf per disjoint file group |
-| Consultant | `gpt-6.2-sol` | `high` | `read-only` | architecture answers, review of a Claude worker's diff |
-| Arbiter | `gpt-6.2-sol` | `xhigh` | `read-only` | bake-off judging, final arbitration between a critic and an author |
-| Scout | `gpt-6.1-terra` | `xhigh` | `read-only`, `-c web_search=live` for research | one deep survey, current APIs, advisories, or many in parallel, one per package, file group, or question |
-| Deep consult | `gpt-6.2-astra` | `xhigh` | `read-only` | explicit user request only; one very hard question |
+| Worker | `gpt-6.3-astra` | `high` | `workspace-write` | the default; runs alone or fans out a leaf team, one leaf per disjoint file group |
+| Consultant | `gpt-6.3-astra` | `high` | `read-only` | architecture answers, review of a Claude worker's diff; `xhigh` for a very hard question |
+| Arbiter | `gpt-6.3-astra` | `xhigh` | `read-only` | bake-off judging, final arbitration between a critic and an author |
+| Scout | `gpt-6.3-astra` | `medium` | `read-only`, `-c web_search=live` for research | one survey, current APIs, advisories, or many in parallel, one per package, file group, or question; `high` for one deep survey |
 
-Every shape and role runs at `high` or `xhigh`. Raise a Sol worker to `xhigh`
-for a task that already failed at `high` or for thorny debugging, and record
-the change in the fleet table. A cheaper model on hard work produces rework, so
-give Terra mechanical work and read-only sweeps.
+Every shape and role runs at `medium`, `high`, or `xhigh`. Raise a worker to
+`xhigh` for a task that already failed at `high` or for thorny debugging, and
+record the change in the fleet table. Low effort on hard work produces rework,
+so keep `medium` for mechanical work and read-only sweeps.
 
-Codex gives `gpt-6.2-sol` and `gpt-6.1-terra` a 500K-token default context
-window and `gpt-6.2-astra` 272K, and compacts a session as it nears that limit.
-`model_context_window` raises the limit; raise it only for a task that needs
-more, since every turn resends the context. With API-key auth, earlier Sol
-models billed a request above 272K input tokens at long-context rates for the
-whole request, and a 500K window lets a session cross that line without any
-config change.
+Codex gives `gpt-6.3-astra` a 272K-token default context window and compacts a
+session as it nears that limit. `model_context_window` raises the limit as far
+as 872K; raise it only for a task that needs more, because every turn resends
+the context. With API-key auth, earlier GPT-6 models billed a request above
+272K input tokens at long-context rates for the whole request, so check the
+current rate before raising the window.
 
 Precedence is the user's live request, then `preferences.md`, then the skill
 defaults, bounded by what the active CLI and account support. A live request
@@ -189,7 +188,7 @@ Avoid hard-coded model names in briefs unless they come from `preferences.md` or
 the user just specified them. When the user specifies a model or effort policy,
 write it into the brief and the fleet table.
 
-## Sol Worker And Leaves
+## Astra Worker And Leaves
 
 Subagents inherit the parent's model, reasoning effort, and sandbox policy
 unless a role sets them. A role is a standalone TOML file under `.codex/agents/`
@@ -211,19 +210,19 @@ generation needs a one-line edit per file:
 name = "grunt"
 description = "Mechanical leaf: refactors, fixtures, search, small tests, and routine edits."
 developer_instructions = "Own only the files named in your task. Run the verification command before reporting. Do not spawn agents."
-model = "gpt-6.1-terra"
-model_reasoning_effort = "xhigh"
+model = "gpt-6.3-astra"
+model_reasoning_effort = "medium"
 ```
 
 | Role | Model | Effort | Sandbox | Leaf work |
 |---|---|---|---|---|
-| `feature` | `gpt-6.2-sol` | `high` | inherited | A bounded sub-feature, bug fix, or test suite that needs design care. |
-| `critic` | `gpt-6.2-sol` | `high` | `read-only`, set in the file | Second opinion on a sibling leaf's diff from a fresh session; it cannot patch what it reviews. |
-| `grunt` | `gpt-6.1-terra` | `xhigh` | inherited | Mechanical refactors, fixtures, search, small tests. Move a task that fails verification twice to `feature`. |
+| `feature` | `gpt-6.3-astra` | `high` | inherited | A bounded sub-feature, bug fix, or test suite that needs design care. |
+| `critic` | `gpt-6.3-astra` | `high` | `read-only`, set in the file | Second opinion on a sibling leaf's diff from a fresh session; it cannot patch what it reviews. |
+| `grunt` | `gpt-6.3-astra` | `medium` | inherited | Mechanical refactors, fixtures, search, small tests. Move a task that fails verification twice to `feature`. |
 
-A Sol brief can name roles instead of models: "spawn a `feature` leaf for the
+An Astra brief can name roles instead of models: "spawn a `feature` leaf for the
 parser rewrite, a `grunt` leaf for the fixture updates, then a `critic` on the
-parser diff". Leave the decomposition to the Sol worker when the split is not
+parser diff". Leave the decomposition to the Astra worker when the split is not
 obvious from outside.
 
 Set the thread limit to the team the brief plans, so Codex's configured
@@ -232,7 +231,7 @@ default does not throttle a wide team:
 ```bash
 codex exec --json -s workspace-write \
   -c approval_policy=never \
-  -m gpt-6.2-sol -c model_reasoning_effort=high \
+  -m gpt-6.3-astra -c model_reasoning_effort=high \
   -c agents.max_concurrent_threads_per_session=<team-size> \
   --output-schema docs/campaign-hq/schemas/worker-result.json \
   -C <worktree> \
@@ -245,18 +244,20 @@ codex exec --json -s workspace-write \
 at once. Size the team to the task: one leaf per disjoint file group, bounded
 only by the account's rate limits. An explicit spawn choice
 or a role file wins over the fallbacks that `agents.default_subagent_model`
-and `agents.default_subagent_reasoning_effort` set. Leaves inherit the Sol
+and `agents.default_subagent_reasoning_effort` set. Leaves inherit the
 worker's sandbox policy unless their role sets `sandbox_mode`, so a
 `workspace-write` worker gives its leaves write access to the same workspace.
 The brief must assign each leaf disjoint files.
 
 The `--json` stream shows only the worker's wait calls. Each leaf writes its
-own rollout file under `~/.codex/sessions/`; the file's `turn_context` records
-carry the model and effort the leaf ran with. Read those records to confirm a
-leaf's role took effect; a worker's self-report about its leaves is unreliable.
+own rollout file under `~/.codex/sessions/`. The file opens with a copy of the
+worker's context, including its `turn_context` record, and the last
+`turn_context` record carries the model and effort the leaf ran with (checked
+on codex-cli 0.177.1). Read that record to confirm a leaf's role took effect;
+a worker's self-report about its leaves is unreliable.
 
 `agents.max_depth` applies only to multi-agent V1, and V2 ignores it, so every
-Sol brief must forbid its leaves from spawning further agents.
+Astra brief must forbid its leaves from spawning further agents.
 
 ## Capabilities
 
@@ -266,9 +267,9 @@ Sol brief must forbid its leaves from spawning further agents.
 | Live web search | `-c web_search=live` (default is `cached`, an index with no live fetch; `codex exec` has no `--search` flag) | volatile facts, current APIs, advisories, versions |
 | Image input | `-i current.png -i target.png` | UI bug reproduction from screenshots and mocks |
 | Image generation | prompt the built-in `image_gen` tool | asset generation; the tool saves under `~/.codex/generated_images/<session>/`, so the brief must require copying the file into the repo and verifying it exists |
-| Review mode | `codex exec review --base <ref> -m gpt-6.2-sol -c model_reasoning_effort=high` | read-only review gate in the consultant shape |
+| Review mode | `codex exec review --base <ref> -m gpt-6.3-astra -c model_reasoning_effort=high` | read-only review gate in the consultant shape |
 | Session continuation | `codex exec resume <session-id> "<correction>"` | incremental steering after a finished run |
-| Native subagents | prompt the built-in multi-agent tools (`spawn_agent`, `wait_agent`, `send_input`, `close_agent`); role files in `.codex/agents/` set each leaf's model and effort; leaves without a role inherit the worker's | a Sol worker fans out a leaf team inside one workspace; see Sol Worker And Leaves above |
+| Native subagents | prompt the built-in multi-agent tools (`spawn_agent`, `wait_agent`, `send_input`, `close_agent`); role files in `.codex/agents/` set each leaf's model and effort; leaves without a role inherit the worker's | an Astra worker fans out a leaf team inside one workspace; see Astra Worker And Leaves above |
 
 ## Steering And Retry
 

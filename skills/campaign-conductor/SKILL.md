@@ -2,21 +2,21 @@
 name: campaign-conductor
 description: >-
   Run a project as an orchestrated campaign: Claude as conductor (Fable 5.2 or
-  Opus 5.5) dispatching OpenAI Codex CLI workers on GPT-6.2 Sol for
-  implementation, each able to run its own team of Sol and Terra leaves, wide
-  GPT-6.1 Terra sweeps for bulk read-only work, plus Claude Opus 5.5 agents for
-  design judgment and squad leadership, Sonnet 5.5 agents for surveys, and
-  Haiku 5.5 agents for quick lookups.
+  Opus 5.5) dispatching OpenAI Codex CLI workers on GPT-6.3 Astra for
+  implementation, each able to run its own team of Astra leaves, wide Astra
+  scout sweeps for bulk read-only work, plus Claude Opus 5.5 agents for design
+  judgment and squad leadership, Sonnet 5.5 agents for surveys, and Haiku 5.5
+  agents for quick lookups.
   Use whenever the user says "start a campaign", "campaign mode", "orchestrate
   this", "use the fleet", "mix of agents", "send out workers", "codex workers",
   or asks Claude to run a multi-task project by delegating to parallel agents
   rather than implementing directly. Also use when resuming work in a repo whose
   CLAUDE.md points at a campaign-hq folder.
 license: MIT
-compatibility: Designed for Claude Code with Fable 5.2 or Opus 5.5 as conductor and Opus 5.5, Sonnet 5.5, and Haiku 5.5 subagents. OpenAI Codex CLI with GPT-6.2 Sol and GPT-6.1 Terra is expected; without it, route implementation to Claude workers. The agy, grok, and muse CLIs are optional reviewers.
+compatibility: Designed for Claude Code with Fable 5.2 or Opus 5.5 as conductor and Opus 5.5, Sonnet 5.5, and Haiku 5.5 subagents. OpenAI Codex CLI with GPT-6.3 Astra is expected; without it, route implementation to Claude workers. The agy, grok, and muse CLIs are optional reviewers.
 metadata:
   author: jvogan
-  version: "0.13.1"
+  version: "0.14.0"
 ---
 
 # Campaign Conductor
@@ -32,14 +32,14 @@ stop and dispatch it unless the change is a tiny unblocker.
 
 The default fleet has five kinds of direct reports:
 
-- **Codex Sol workers** (`gpt-6.2-sol` at `high`) do the implementation. A Sol
-  worker runs a task alone or fans out to a team of leaves through the shipped
-  role files: `feature` and `critic` on Sol, `grunt` on `gpt-6.1-terra` at
-  `xhigh`. The team is as large as the task splits into disjoint file groups.
-- **Codex Terra scouts** (`gpt-6.1-terra` at `xhigh`) take bulk read-only
+- **Codex Astra workers** (`gpt-6.3-astra` at `high`) do the implementation.
+  An Astra worker runs a task alone or fans out to a team of leaves through the
+  shipped role files: `feature` and `critic` at `high`, `grunt` at `medium`.
+  The team is as large as the task splits into disjoint file groups.
+- **Codex Astra scouts** (`gpt-6.3-astra` at `medium`) take bulk read-only
   work, one at a time or many at once.
 - **Opus 5.5 agents** (`high`, or `xhigh` for hard calls) take design judgment
-  and squad leadership. An Opus squad lead dispatches its own Sol workers,
+  and squad leadership. An Opus squad lead dispatches its own Astra workers,
   which may run their own leaf teams.
 - **Sonnet 5.5 agents** (`high`, or `xhigh` for hard tasks) take read-only
   surveys and searches that need reading across files, and implement when
@@ -48,10 +48,10 @@ The default fleet has five kinds of direct reports:
   symbol, listing call sites, or scanning a worker's event stream for errors,
   so the conductor does not spend its own context on them.
 
-GPT-6.2 Astra is outside the default fleet. Use it only when the user explicitly
-asks for an exceptional effort on a rare, very hard question (for example "think
-as hard as you can and get an Astra second opinion"): one read-only
-`gpt-6.2-astra` run at `xhigh`.
+Every Codex shape and role runs on `gpt-6.3-astra`, and reasoning effort sets
+its cost: `medium` for mechanical leaves and scouts, `high` for implementation,
+judgment leaves, and consultation, and `xhigh` for arbitration, very hard
+questions, and work that failed at `high`.
 
 This skill is for Claude Code campaign sessions. If another runtime loads it,
 treat the Claude-specific Agent/Workflow instructions as a pattern and do not
@@ -83,9 +83,9 @@ Load references only when that part of the campaign is active:
 4. Copy the bootstrap templates from `assets/campaign-hq/` into the campaign
    folder, preserving `briefs/`, `out/`, `schemas/`, and the `.gitignore` that
    keeps worker event streams out of git. When Codex is installed, also copy
-   `assets/codex-agents/*.toml` into the project's `.codex/agents/` so a Sol
-   worker that fans out can spawn `feature`, `critic`, and `grunt` leaves by
-   name.
+   `assets/codex-agents/*.toml` into the project's `.codex/agents/` so an
+   Astra worker that fans out can spawn `feature`, `critic`, and `grunt`
+   leaves by name.
 5. Add this block to the project `CLAUDE.md` (create the file if missing):
 
 ```markdown
@@ -148,27 +148,27 @@ express it, or get the user's consent to the closest available policy.
 | Work | Default worker | Notes |
 |---|---|---|
 | Planning, architecture synthesis, integration judgment, final review | Fable 5.2 conductor at high; Opus 5.5 at high when Fable is unavailable or the user chooses it | Keep this in the main session unless a parallel survey helps. |
-| Implementation, refactors, tests, scripts, debugging | Codex CLI on `gpt-6.2-sol` at `high` | The worker sizes its own team to the task's disjoint file groups, or runs alone. Read [Codex dispatch](references/codex-dispatch.md) first. |
-| Judgment leaf work inside a Sol fan-out | `feature` role: `gpt-6.2-sol` at `high` | A sub-feature, bug fix, or test suite with a clear file boundary. |
-| Second opinion inside a Sol fan-out | `critic` role: `gpt-6.2-sol` at `high`, read-only by role file | Reviews a sibling leaf's diff in a fresh session. |
-| Mechanical leaf work inside a Sol fan-out | `grunt` role: `gpt-6.1-terra` at `xhigh` | Fixtures, renames, search, small tests; run as many at once as there are disjoint file groups. Move a task that fails verification twice to `feature`. |
-| Mechanical sweep across many files: codemod, rename, fixture regeneration | One Sol worker fanning out `grunt` leaves over disjoint file groups | One worktree, one commit, and one report, however many leaves run. |
+| Implementation, refactors, tests, scripts, debugging | Codex CLI on `gpt-6.3-astra` at `high` | The worker sizes its own team to the task's disjoint file groups, or runs alone. Read [Codex dispatch](references/codex-dispatch.md) first. |
+| Judgment leaf work inside an Astra fan-out | `feature` role: `gpt-6.3-astra` at `high` | A sub-feature, bug fix, or test suite with a clear file boundary. |
+| Second opinion inside an Astra fan-out | `critic` role: `gpt-6.3-astra` at `high`, read-only by role file | Reviews a sibling leaf's diff in a fresh session. |
+| Mechanical leaf work inside an Astra fan-out | `grunt` role: `gpt-6.3-astra` at `medium` | Fixtures, renames, search, small tests; run as many at once as there are disjoint file groups. Move a task that fails verification twice to `feature`. |
+| Mechanical sweep across many files: codemod, rename, fixture regeneration | One Astra worker fanning out `grunt` leaves over disjoint file groups | One worktree, one commit, and one report, however many leaves run. |
 | UI/UX, visual design, design review, frontend polish | Claude Opus 5.5 at high or xhigh | Dispatch with `model: 'opus'` and an explicit `effort`. |
-| Cohesive sub-goal that needs its own integration branch or mid-flight steering | Claude Opus 5.5 squad lead at high or xhigh, running Sol workers | SendMessage steers a running lead. See [Squads](references/squads.md). |
-| Consultation: architecture questions, read-only review of a Claude worker's diff | Codex CLI on `gpt-6.2-sol` at `high`, read-only | See [Review gates](references/review-gates.md). |
-| Bake-off judging, final arbitration between a critic and an author | Codex CLI on `gpt-6.2-sol` at `xhigh`, read-only | Give it diffs and verification output, with criteria set before dispatch. |
-| Read-only surveys, cross-file search, research scouting | Claude Sonnet 5.5 at high or xhigh, or one Codex CLI scout on `gpt-6.1-terra` at `xhigh` read-only (`-c web_search=live` for research) | Require file/line evidence in a `scout-result.json` report. |
+| Cohesive sub-goal that needs its own integration branch or mid-flight steering | Claude Opus 5.5 squad lead at high or xhigh, running Astra workers | SendMessage steers a running lead. See [Squads](references/squads.md). |
+| Consultation: architecture questions, read-only review of a Claude worker's diff | Codex CLI on `gpt-6.3-astra` at `high`, read-only; `xhigh` for a very hard question | See [Review gates](references/review-gates.md). |
+| Bake-off judging, final arbitration between a critic and an author | Codex CLI on `gpt-6.3-astra` at `xhigh`, read-only | Give it diffs and verification output, with criteria set before dispatch. |
+| Read-only surveys, cross-file search, research scouting | Claude Sonnet 5.5 at high or xhigh, or one Codex CLI scout on `gpt-6.3-astra` at `medium` read-only (`high` for one deep survey; `-c web_search=live` for research) | Require file/line evidence in a `scout-result.json` report. |
 | Quick lookups: a symbol's definition, call sites, errors in a worker's event stream | Claude Haiku 5.5 at high, read-only | Move a lookup that fails or needs synthesis across many files to Sonnet. |
-| Bulk read-only sweeps: one scout per package, file group, or question | Codex CLI on `gpt-6.1-terra` at `xhigh`, read-only, launched in parallel | Each scout returns a `scout-result.json` report. For a very wide sweep, one read-only Sol worker runs the scouts as `grunt` leaves and returns one synthesized report. |
-| Rare, very hard question on explicit user request | Codex CLI on `gpt-6.2-astra` at `xhigh`, read-only | Never a default and never a writer. Record the request in the fleet table. |
+| Bulk read-only sweeps: one scout per package, file group, or question | Codex CLI on `gpt-6.3-astra` at `medium`, read-only, launched in parallel | Each scout returns a `scout-result.json` report. For a very wide sweep, one read-only Astra worker runs the scouts as `grunt` leaves and returns one synthesized report. |
 | Second opinions from another model family | `agy` on `gemini-3.8-flash-high`, `grok` on `grok-4.7` at `xhigh`, or `muse` on `muse-spark-1.3-contributor` at `max` | Optional and read-only; a secondary review beside Claude and Codex. See [Review gates](references/review-gates.md). |
 | Codex unavailable or rate-limited | Claude Sonnet 5.5 workers at high or xhigh; Opus 5.5 at high or xhigh for design and for tasks that fail twice on Sonnet | Keep the same brief contract, worktree isolation, report schema, and verification gates; a Claude worker commits its own work. |
 
-No default, role file, or fallback runs below `high` or above `xhigh`. Opus
-5.5 and Sonnet 5.5 subagents run at `high` and step up to `xhigh` for hard
-design calls, thorny debugging, or a task that failed at `high`. Haiku 5.5
-runs at `high`. Codex shapes run at `high` or `xhigh`; `max` and `ultra` run
-only on an explicit request.
+No default, role file, or fallback runs above `xhigh`. Codex shapes run at
+`medium`, `high`, or `xhigh`, with `medium` reserved for `grunt` leaves and
+scouts. Opus 5.5 and Sonnet 5.5 subagents run at `high` and step up to `xhigh`
+for hard design calls, thorny debugging, or a task that failed at `high`.
+Haiku 5.5 runs at `high`. Codex `max`, `ultra`, and `persistent` run only on
+an explicit request.
 
 Name the model and effort on every Claude dispatch. A subagent dispatched
 without a model inherits the conductor's by default, so under a Fable
@@ -178,7 +178,7 @@ Workflow `agent()` call takes the same two options for a scripted fan-out
 (this skill counts as the Workflow opt-in).
 
 Codex `ultra` effort adds automatic delegation. Use it only on an explicit
-request, and never for a leaf, a consultant, or the Astra run.
+request, and never for a leaf or a consultant.
 
 ## Dispatch Rules
 
@@ -204,9 +204,10 @@ request, and never for a leaf, a consultant, or the Astra run.
   worker runs `git switch -c <branch> <base>` first, and the fleet table takes
   the path from `git worktree list`. SendMessage steers a running agent
   instead of respawning it.
-- A Sol worker's leaf fan-out needs no squad: it happens inside one worktree
-  and ends as one commit. Use an Opus squad only for cohesive sub-goals where
-  several Sol workers must integrate before the conductor needs the result.
+- An Astra worker's leaf fan-out needs no squad: it happens inside one
+  worktree and ends as one commit. Use an Opus squad only for cohesive
+  sub-goals where several Astra workers must integrate before the conductor
+  needs the result.
   See [Squads](references/squads.md).
 
 ## Collect, Verify, Record

@@ -5,7 +5,7 @@ wave must be integrated.
 
 ## Writers Per Tree
 
-Default to one writer per tree. A Sol worker and its leaves count as one
+Default to one writer per tree. An Astra worker and its leaves count as one
 writer. Shared-tree writes are acceptable only for 2-3 workers with naturally
 disjoint file boundaries. Anything larger or overlapping gets one git worktree
 and branch per worker.

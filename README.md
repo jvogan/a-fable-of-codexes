@@ -10,11 +10,12 @@
 
 A Claude Code skill that makes Claude the conductor of a fleet of OpenAI Codex
 workers. Claude Fable 5.2 plans the work, dispatches parallel Codex workers on
-GPT-6.2 Sol to implement it, and verifies every branch before it merges. Each
-Sol worker can run its own team of Sol and GPT-6.1 Terra agents, sized to the
-task, and wide Terra sweeps take bulk read-only work. Claude Opus 5.5 agents
-handle design and lead squads of Sol workers, Claude Sonnet 5.5 agents survey
-the codebase, and Claude Haiku 5.5 agents take quick lookups.
+GPT-6.3 Astra to implement it, and verifies every branch before it merges. Each
+Astra worker can run its own team of leaf agents, sized to the task, and wide
+scout sweeps take bulk read-only work. Every Codex role runs on Astra, and
+reasoning effort from `medium` to `xhigh` sets each role's cost. Claude Opus
+5.5 agents handle design and lead squads of Astra workers, Claude Sonnet 5.5
+agents survey the codebase, and Claude Haiku 5.5 agents take quick lookups.
 
 The conductor's context stays free for planning and judgment because workers
 spend their own context on implementation and routine verification, and the
@@ -27,12 +28,11 @@ the repo, so a later session resumes mid-campaign without setup.
 | Role | Model and effort | Job |
 |---|---|---|
 | Conductor | Claude Fable 5.2, high (or Opus 5.5, high) | Plans, dispatches, integrates, and verifies. Writes no feature code. |
-| Worker | Codex `gpt-6.2-sol`, `high` | Implements a task in its own worktree, alone or with a leaf team sized to the task. |
-| Leaf | `feature`: Sol `high`; `critic`: Sol `high`, read-only; `grunt`: `gpt-6.1-terra` `xhigh` | Takes one slice of a Sol worker's task: judgment work, review of a sibling's diff, or mechanical work. |
-| Design agent and squad lead | Claude Opus 5.5, high or xhigh | Designs UI/UX and reviews design; leads a squad of Sol workers toward one integration branch. |
-| Consultant and arbiter | Codex `gpt-6.2-sol`, `high` or `xhigh`, read-only | Reviews Claude diffs, answers architecture questions, judges bake-offs. |
-| Deep consult | Codex `gpt-6.2-astra`, `xhigh`, read-only | Answers one rare, very hard question; runs only when you ask for an exceptional effort. |
-| Scout | Claude Sonnet 5.5, high or xhigh, or Codex `gpt-6.1-terra` `xhigh`, one or many in parallel; read-only | Surveys the codebase, sweeps it package by package, and researches current APIs. |
+| Worker | Codex `gpt-6.3-astra`, `high` | Implements a task in its own worktree, alone or with a leaf team sized to the task. |
+| Leaf | `feature`: Astra `high`; `critic`: Astra `high`, read-only; `grunt`: Astra `medium` | Takes one slice of an Astra worker's task: judgment work, review of a sibling's diff, or mechanical work. |
+| Design agent and squad lead | Claude Opus 5.5, high or xhigh | Designs UI/UX and reviews design; leads a squad of Astra workers toward one integration branch. |
+| Consultant and arbiter | Codex `gpt-6.3-astra`, `high` or `xhigh`, read-only | Reviews Claude diffs, answers architecture questions, judges bake-offs. |
+| Scout | Claude Sonnet 5.5, high or xhigh, or Codex `gpt-6.3-astra` `medium`, one or many in parallel; read-only | Surveys the codebase, sweeps it package by package, and researches current APIs. |
 | Lookup | Claude Haiku 5.5, high, read-only | Finds a definition or its call sites, or scans a worker's event stream for errors, so the conductor's context stays free. |
 | Other-family reviewers (optional) | `agy` Gemini 3.8 Flash high, `grok` Grok 4.7 xhigh, `muse` Muse Spark 1.3 Contributor max | Give read-only second opinions from another model family. |
 
@@ -42,9 +42,9 @@ same.
 
 ```mermaid
 flowchart TD
-    C[Fable 5.2 conductor] -->|task briefs| W["Sol workers ×N<br>with leaf teams,<br>one worktree each"]
+    C[Fable 5.2 conductor] -->|task briefs| W["Astra workers ×N<br>with leaf teams,<br>one worktree each"]
     C -->|sub-goal briefs| L[Opus 5.5 squad lead]
-    L --> LS["Sol workers ×N<br>with leaf teams,<br>one worktree each"]
+    L --> LS["Astra workers ×N<br>with leaf teams,<br>one worktree each"]
     LS --> I[campaign/&lt;squad&gt;/integration<br>branch]
     W --> V[Conductor merges,<br>re-verifies]
     I --> V
@@ -68,12 +68,14 @@ The skill is [campaign-conductor](skills/campaign-conductor/SKILL.md).
   tracks every dispatch with its session id, and each wave runs dispatch,
   collect, integrate, verify. A finished Codex session resumes with its
   context for small corrections.
-- **Leaf teams.** A Sol worker spawns `feature` (bounded judgment), `critic`
-  (read-only review), and `grunt` (mechanical, on Terra) leaves by role name.
+- **Leaf teams.** An Astra worker spawns `feature` (bounded judgment),
+  `critic` (read-only review), and `grunt` (mechanical, at `medium` effort)
+  leaves by role name.
   The role files carry the model and effort, so briefs name roles and a new
   model generation needs a one-line edit per file.
-- **Squads.** An Opus 5.5 lead runs several Sol workers toward one integration
-  branch. Depth stops at conductor, lead, Sol worker, leaf; leaves never spawn.
+- **Squads.** An Opus 5.5 lead runs several Astra workers toward one
+  integration branch. Depth stops at conductor, lead, Astra worker, leaf;
+  leaves never spawn.
 - **Review gates.** Every worker returns a fixed-schema JSON report. Codex
   reviews Claude diffs and Claude reviews Codex diffs, and high-stakes tasks
   can run as a bake-off judged on diffs and test output.
@@ -128,8 +130,8 @@ Direct it in plain language:
 
 - "add a phase for the billing migration"
 - "send tests to Opus from now on" (saved to `preferences.md`)
-- "think as hard as you can and get an Astra second opinion on this race
-  condition" (one read-only `gpt-6.2-astra` run at `xhigh`)
+- "get a Codex second opinion on this race condition at xhigh" (one
+  read-only `gpt-6.3-astra` consultation at `xhigh`)
 - "status" (reads the plan and fleet table)
 
 ## Requirements
@@ -145,13 +147,15 @@ Direct it in plain language:
   the default in `~/.codex/config.toml`:
 
   ```toml
-  model = "gpt-6.2-sol"
+  model = "gpt-6.3-astra"
   model_reasoning_effort = "high"
   ```
 
-  Effort runs `low`, `medium`, `high`, `xhigh`, `max`, `ultra`, and the skill
-  routes everything at `high` or `xhigh`. It runs `max` or `ultra` only when
-  you ask; `ultra` also delegates to subagents on its own.
+  Effort runs `low`, `medium`, `high`, `xhigh`, `max`, and `ultra`, and
+  GPT-6.3 Astra adds `persistent`. The skill routes Codex work at `medium`,
+  `high`, or `xhigh`, with `medium` only for `grunt` leaves and scouts. It runs
+  `max`, `ultra`, or `persistent` only when you ask; `ultra` also delegates to
+  subagents on its own.
 
   Codex loads the leaf role files only in a trusted project, and trust also
   lets the project's MCP servers run commands outside the sandbox. The
